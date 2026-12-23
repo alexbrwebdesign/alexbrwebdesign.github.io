@@ -1,0 +1,34 @@
+name: Publish
+on: workflow_dispatch
+permissions:
+  contents: write
+  actions: write
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Get the site
+        run: gh release download site --pattern artifact.tar --dir "$RUNNER_TEMP"
+      - name: Prepare
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@v5
+      - name: Clean up
+        if: always() && steps.upload.outputs.artifact-id
+        run: gh api -X DELETE "repos/$GH_REPO/actions/artifacts/${{ steps.upload.outputs.artifact-id }}"
